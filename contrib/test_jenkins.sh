@@ -1397,6 +1397,30 @@ run_gtest_make() {
 	unset_test_flags
 }
 
+run_bf3_dcx_recv_align() (
+	set -o pipefail
+	local test_name=dcx/test_ucp_tag_match_rndv_align.recv_align
+
+	$TIMEOUT env \
+		UCX_DC_MLX5_MAX_RD_ATOMIC=1 \
+		GTEST_FILTER="${test_name}/*" \
+		GTEST_EXTRA_ARGS=--gtest_color=no \
+		make -C test/gtest test 2>&1 |
+		awk -v test_name="$test_name" '
+			{ print }
+			/^\[ +SKIP(PED)? +\]/ { skipped = 1 }
+			$1 == "[" && $2 == "OK" && $3 == "]" {
+				if ($4 == test_name "/0") get_passed = 1
+				if ($4 == test_name "/1") put_passed = 1
+			}
+			END {
+				if (skipped || !get_passed || !put_passed) {
+					print "BF3 DC recv_align did not complete both variants" > "/dev/stderr"
+					exit 1
+				}
+			}'
+)
+
 #
 # Run the test suite (gtest)
 # Arguments: <compiler-name> [configure-flags]
@@ -1406,6 +1430,11 @@ run_gtest() {
 
 	run_specific_tests
 	run_gtest_make $compiler_name test
+
+	if [[ "$compiler_name" == "default" && "$RUN_BF3_DCX_RECV_ALIGN" == "yes" ]]
+	then
+		do_distributed_task 0 1 run_bf3_dcx_recv_align
+	fi
 }
 
 run_gtest_armclang() {

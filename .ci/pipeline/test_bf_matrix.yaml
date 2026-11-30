@@ -65,8 +65,9 @@ env:
   # The DPU uplink IP sits on the ovsbr1 Linux bridge, which UCX TCP skips by default.
   UCX_TCP_BRIDGE_ENABLE: "y"
   # The DPU's only non-bridge IPv4 netdev is the calico VXLAN, where rdmacm cannot connect.
-  # recv_align over dc_x stalls past the watchdog on BF3.
+  # Run DC recv_align separately with one read credit (Redmine #5467132).
   GTEST_FILTER: "*:-all/test_ucp_sockaddr*:dcx/test_ucp_tag_match_rndv_align.recv_align/*"
+  RUN_BF3_DCX_RECV_ALIGN: "yes"
 
 steps:
   - name: Test
